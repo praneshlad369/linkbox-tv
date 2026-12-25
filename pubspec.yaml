@@ -1,0 +1,25 @@
+name: linkbox_tv
+description: "Plays M3U channel lists and video links on Android TV."
+publish_to: 'none'
+version: 1.4.0+7
+
+environment:
+  sdk: '>=3.2.1 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  video_player: ^2.8.2
+  wakelock_plus: ^1.3.0
+  qr: ^3.0.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
+  fonts:
+    - family: Outfit
+      fonts:
+        - asset: assets/fonts/Outfit.ttf
