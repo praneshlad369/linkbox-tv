@@ -1,11 +1,14 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Badge;
+import 'package:flutter/services.dart';
+import '../logo.dart';
 import '../m3u.dart';
 import '../store.dart';
 import '../widgets.dart';
 import 'links.dart';
 import 'player.dart';
 
-const _allGroup = 'All channels', _favGroup = 'Favourites';
+const _columns = 5;
+const _allGroup = 'All', _favGroup = 'Favourites';
 
 class Home extends StatefulWidget {
   final Store store;
@@ -16,7 +19,8 @@ class Home extends StatefulWidget {
 }
 
 class _HomeState extends State<Home> with WidgetsBindingObserver {
-  final _first = FocusNode();
+  final _first = FocusNode(), _chip = FocusNode(); // the first channel, and the group that is open
+  final _scroll = ScrollController();
   List<Channel> _all = [];
   Map<String, List<Channel>> _groups = {};
   String _group = _allGroup, _search = '', _note = '';
@@ -49,6 +53,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _first.dispose();
+    _chip.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -80,17 +86,17 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       if (list.isNotEmpty) _show(list, first: _all.isEmpty);
     }
 
-    for (final s in sources) {
-      saved[s] = await _store.cached(s.url);
-      if (saved[s] != null) {
-        try {
-          lists[s] = await readListInBackground(s.url, saved[s]);
-        } catch (_) {
-          saved[s] = null; // a damaged copy: wait for the new one
-        }
+    await Future.wait(sources.map((s) async {
+      final text = await _store.cached(s.url);
+      if (text == null) return;
+      try {
+        lists[s] = await readListInBackground(s.url, text);
+        saved[s] = text;
+      } catch (_) {
+        // a damaged copy: wait for the new one
       }
-      if (old()) return;
-    }
+    }));
+    if (old()) return;
     show();
 
     Future<void> update(SavedLink s) async {
@@ -133,7 +139,12 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         groups.putIfAbsent(g, () => []).add(c);
       }
     }
-    final names = groups.keys.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    // The biggest groups come first, so the ones used most need the fewest key presses.
+    final names = groups.keys.toList()
+      ..sort((a, b) {
+        final bySize = groups[b]!.length.compareTo(groups[a]!.length);
+        return bySize != 0 ? bySize : a.toLowerCase().compareTo(b.toLowerCase());
+      });
     setState(() {
       _all = list;
       _groups = {for (final n in names) n: groups[n]!};
@@ -183,109 +194,187 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   }
 
   void _favourite(Channel c) {
+    final count = _shown.length;
     setState(() => _store.favourites.remove(c.url) || _store.favourites.add(c.url));
     _store.save();
+    // Taken off the Favourites page: the remote must not be left on nothing.
+    final left = _shown.length;
+    if (left < count) left == 0 ? _chip.requestFocus() : _focusFirst();
+  }
+
+  /// Back goes to the top of a long list first, and then leaves the app.
+  void _back() {
+    if (_scroll.hasClients && _scroll.offset > 0) {
+      _scroll.jumpTo(0);
+      _chip.requestFocus();
+    } else {
+      SystemNavigator.pop();
+    }
+  }
+
+  bool _toChip(LogicalKeyboardKey k) {
+    if (k != LogicalKeyboardKey.arrowDown || _chip.context == null) return false;
+    _chip.requestFocus();
+    return true;
+  }
+
+  bool _toFirst(LogicalKeyboardKey k) {
+    if (k != LogicalKeyboardKey.arrowDown || _first.context == null) return false;
+    _first.requestFocus();
+    return true;
+  }
+
+  /// Keeps the remote inside the grid at its left and right edge. Up from the first row goes to the open group.
+  bool _onTileArrow(LogicalKeyboardKey k, int i, int count) {
+    if (k == LogicalKeyboardKey.arrowUp && i < _columns) {
+      _chip.requestFocus();
+      return true;
+    }
+    return (k == LogicalKeyboardKey.arrowLeft && i % _columns == 0) ||
+        (k == LogicalKeyboardKey.arrowRight && (i % _columns == _columns - 1 || i == count - 1));
   }
 
   void _play(List<Channel> list, int i) =>
       Navigator.push(context, MaterialPageRoute(builder: (_) => Player(channels: list, index: i)));
 
   @override
-  Widget build(BuildContext context) {
-    final shown = _shown;
-    return Scaffold(
-      body: Padding(
-        padding: const EdgeInsets.fromLTRB(40, 22, 40, 0),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            const Text('LinkBox TV', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Text(
-                  [_link.name, if (_all.isNotEmpty) '${_all.length} channels', if (_note.isNotEmpty) _note].join('  ·  '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 14, color: Colors.white60)),
+  Widget build(BuildContext context) => PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (popped, _) {
+          if (!popped) _back();
+        },
+        child: Scaffold(
+          body: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(48, 20, 48, 0),
+              child: Row(children: [
+                const AppMark(),
+                const SizedBox(width: 10),
+                const Text('LinkBox TV', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Text(
+                      [_link.name, if (_all.isNotEmpty) '${_all.length} channels', if (_note.isNotEmpty) _note].join('  ·  '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 13, color: soft)),
+                ),
+                _button(Icons.search, 'Search', _askSearch),
+                _button(Icons.refresh, 'Refresh', () {
+                  Logos.retry();
+                  _load(_link);
+                }),
+                _button(Icons.link, 'Links', _openLinks, autofocus: true),
+              ]),
             ),
-            Pressable(onOk: _askSearch, child: const Text('Search')),
-            const SizedBox(width: 8),
-            Pressable(onOk: () => _load(_link), child: const Text('Refresh')),
-            const SizedBox(width: 8),
-            Pressable(onOk: _openLinks, autofocus: true, color: const Color(0xFF0F766E), child: const Text('Links')),
+            const SizedBox(height: 8),
+            if (_all.isNotEmpty && _error == null) _chips(),
+            Expanded(child: _error != null ? _problem() : _all.isEmpty ? const Center(child: CircularProgressIndicator()) : _grid(_shown)),
           ]),
-          const SizedBox(height: 12),
-          Expanded(child: _error != null ? _problem() : _all.isEmpty ? const Center(child: CircularProgressIndicator()) : _lists(shown)),
-        ]),
-      ),
-    );
-  }
+        ),
+      );
+
+  /// A round button that says what it does while it is selected.
+  Widget _button(IconData icon, String name, VoidCallback onOk, {bool autofocus = false}) => Padding(
+        padding: const EdgeInsets.only(left: 8),
+        child: Pressable(
+          onOk: onOk,
+          onArrow: _toChip,
+          autofocus: autofocus,
+          builder: (focused) => Container(
+            height: 38,
+            constraints: const BoxConstraints(minWidth: 38),
+            padding: EdgeInsets.symmetric(horizontal: focused ? 13 : 9),
+            decoration: BoxDecoration(color: focused ? Colors.white : const Color(0xFF241C40), borderRadius: BorderRadius.circular(19)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(icon, size: 20, semanticLabel: name, color: focused ? night : Colors.white),
+              if (focused) Text('  $name', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: night)),
+            ]),
+          ),
+        ),
+      );
 
   Widget _problem() => Center(
         child: Text('$_error.\n\nChoose Refresh to try again, or Links to use another link.',
             textAlign: TextAlign.center, style: const TextStyle(fontSize: 20, height: 1.4)),
       );
 
-  Widget _lists(List<Channel> shown) {
-    final names = [_allGroup, _favGroup, ..._groups.keys];
-    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      SizedBox(
-        width: 190,
-        child: ListView.builder(
-          padding: const EdgeInsets.only(bottom: 30),
-          itemCount: names.length,
-          itemBuilder: (_, i) => Pressable(
-            onOk: () => _pick(names[i]),
-            color: names[i] == _group && _search.isEmpty ? const Color(0xFF0F766E) : Colors.transparent,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-            child: Text(names[i], maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15)),
-          ),
-        ),
-      ),
-      const SizedBox(width: 14),
-      Expanded(
-        child: shown.isEmpty
-            ? Center(
-                child: Text(
-                    _search.isNotEmpty ? 'Nothing found for "$_search"' : 'No favourites yet.\nHold OK on a channel to add it here.',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 18, height: 1.4, color: Colors.white70)))
-            : GridView.builder(
-                key: ValueKey('$_group/$_search/${_link.url}'),
-                padding: const EdgeInsets.only(bottom: 30),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 4, mainAxisExtent: 106, crossAxisSpacing: 10, mainAxisSpacing: 10),
-                itemCount: shown.length,
-                itemBuilder: (_, i) => Pressable(
-                  node: i == 0 ? _first : null,
-                  onOk: () => _play(shown, i),
-                  onHold: () => _favourite(shown[i]),
-                  padding: const EdgeInsets.all(8),
-                  child: _tile(shown[i]),
-                ),
-              ),
-      ),
-    ]);
+  Widget _chips() {
+    final open = _search.isEmpty ? _group : null;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 46, vertical: 4),
+      child: Row(children: [
+        if (open == null) _groupChip('Search: $_search', true, _askSearch),
+        for (final n in [_allGroup, _favGroup, ..._groups.keys]) _groupChip(n, n == open, () => _pick(n)),
+      ]),
+    );
   }
 
-  Widget _tile(Channel c) => Stack(children: [
-        Column(children: [
-          Expanded(
-            child: Center(
-              child: c.logo.startsWith('http')
-                  ? Image.network(c.logo, cacheHeight: 96, fit: BoxFit.contain, errorBuilder: (_, __, ___) => _noLogo)
-                  : _noLogo,
+  Widget _groupChip(String name, bool open, VoidCallback onOk) => Padding(
+        key: ValueKey((name, open)),
+        padding: const EdgeInsets.only(right: 5),
+        child: Pressable(
+          node: open ? _chip : null,
+          onOk: onOk,
+          onArrow: _toFirst,
+          color: open ? lilac : panel,
+          radius: 20,
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 5),
+          child: Text(name,
+              style: TextStyle(fontSize: 14, color: open ? night : soft, fontWeight: open ? FontWeight.w600 : FontWeight.w400)),
+        ),
+      );
+
+  Widget _grid(List<Channel> shown) => shown.isEmpty
+      ? Center(
+          child: Text(_search.isNotEmpty ? 'Nothing found for "$_search"' : 'No favourites yet.\nHold OK on a channel to add it here.',
+              textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, height: 1.4, color: soft)))
+      : GridView.builder(
+          key: ValueKey('$_group/$_search/${_link.url}'),
+          controller: _scroll,
+          padding: const EdgeInsets.fromLTRB(44, 8, 44, 30),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: _columns, mainAxisExtent: 136, crossAxisSpacing: 4),
+          itemCount: shown.length,
+          itemBuilder: (_, i) => Pressable(
+            node: i == 0 ? _first : null,
+            onOk: () => _play(shown, i),
+            onHold: () => _favourite(shown[i]),
+            onArrow: (k) => _onTileArrow(k, i, shown.length),
+            builder: (focused) => _tile(shown[i], tileColors[(i + i ~/ _columns) % tileColors.length], focused),
+          ),
+        );
+
+  Widget _tile(Channel c, Color color, bool focused) => Column(children: [
+        Transform.scale(
+          scale: focused ? 1.04 : 1,
+          child: Container(
+            height: 104,
+            padding: const EdgeInsets.all(2),
+            decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16), border: Border.all(color: focused ? Colors.white : Colors.transparent, width: 3)),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 18),
+              decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(11)),
+              child: Stack(clipBehavior: Clip.none, children: [
+                Center(child: Logo(c.logo)),
+                if (_store.favourites.contains(c.url))
+                  const Positioned(top: -12, right: -7, child: Icon(Icons.star_rounded, size: 21, color: gold, semanticLabel: 'Favourite')),
+              ]),
             ),
           ),
-          const SizedBox(height: 4),
-          Text(c.name,
-              maxLines: 2,
-              textAlign: TextAlign.center,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 13, height: 1.1, fontWeight: FontWeight.w600)),
-        ]),
-        if (_store.favourites.contains(c.url))
-          const Align(alignment: Alignment.topRight, child: Icon(Icons.star, size: 18, color: Color(0xFFFBBF24))),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(6, 4, 6, 0),
+          child: Row(children: [
+            Expanded(
+              child: Text(c.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: focused ? Colors.white : soft)),
+            ),
+            if (c.quality.isNotEmpty) ...[const SizedBox(width: 5), Badge(c.quality)],
+          ]),
+        ),
       ]);
-
-  static const _noLogo = Icon(Icons.live_tv, size: 28, color: Colors.white30);
 }

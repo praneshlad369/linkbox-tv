@@ -69,11 +69,11 @@ class PhonePage {
 
   static String _page(String message) => '''<!DOCTYPE html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>LinkBox TV</title>
-<style>body{font:17px system-ui;background:#0b0b0d;color:#fff;margin:0;padding:28px 20px;max-width:520px}
+<style>body{font:17px system-ui;background:#0e0b1a;color:#fff;margin:0;padding:28px 20px;max-width:520px}
 h1{font-size:24px;margin:0 0 6px}label{display:block;margin:20px 0 6px;color:#bbb}
-input{width:100%;box-sizing:border-box;font-size:17px;padding:14px;border-radius:10px;border:1px solid #444;background:#1a1a1f;color:#fff}
-button{margin-top:24px;width:100%;font-size:18px;font-weight:600;padding:15px;border:0;border-radius:10px;background:#14b8a6;color:#04201d}
-p{color:#5eead4;min-height:1.3em}</style>
+input{width:100%;box-sizing:border-box;font-size:17px;padding:14px;border-radius:10px;border:1px solid #4a3f78;background:#1d1733;color:#fff}
+button{margin-top:24px;width:100%;font-size:18px;font-weight:600;padding:15px;border:0;border-radius:10px;background:#c4b5fd;color:#1a1330}
+p{color:#c4b5fd;min-height:1.3em}</style>
 <h1>Add a link to your TV</h1><p role="status">$message</p>
 <form method="post"><label for="u">Link (m3u, m3u8 or video)</label>
 <input id="u" name="url" type="text" inputmode="url" autocapitalize="off" autocorrect="off" required placeholder="https://">

@@ -43,11 +43,11 @@ class _LinksState extends State<Links> {
     final links = [widget.store.all, ...widget.store.links];
     return Scaffold(
       body: Padding(
-        padding: const EdgeInsets.fromLTRB(48, 28, 48, 0),
+        padding: const EdgeInsets.fromLTRB(48, 24, 48, 0),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             const Expanded(child: Text('Your links', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700))),
-            Pressable(autofocus: true, color: const Color(0xFF0F766E), onOk: _add, child: const Text('Add new link')),
+            Pressable(autofocus: true, color: purple, radius: 22, onOk: _add, child: const Text('Add new link')),
           ]),
           const SizedBox(height: 14),
           Expanded(
@@ -68,9 +68,21 @@ class _LinksState extends State<Links> {
                     Expanded(
                       child: Pressable(
                         onOk: () => Navigator.pop(context, l),
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                          Text(l.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
-                          Text(about, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: Colors.white60)),
+                        padding: const EdgeInsets.all(9),
+                        child: Row(children: [
+                          Container(
+                            width: 44,
+                            height: 44,
+                            margin: const EdgeInsets.only(right: 14),
+                            decoration: BoxDecoration(color: tileColors[i % tileColors.length], borderRadius: BorderRadius.circular(9)),
+                            child: Icon(all ? Icons.grid_view_rounded : Icons.link, size: 22),
+                          ),
+                          Expanded(
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(l.name,
+                                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+                            Text(about, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: soft)),
+                          ])),
                         ]),
                       ),
                     ),
@@ -78,8 +90,8 @@ class _LinksState extends State<Links> {
                     SizedBox(
                       width: 110,
                       child: all || widget.store.links.length == 1
-                          ? Center(child: Text(all ? 'Default' : 'Last link', style: const TextStyle(color: Colors.white54)))
-                          : Pressable(onOk: () => _remove(l), child: const Center(child: Text('Remove'))),
+                          ? Center(child: Text(all ? 'Default' : 'Last link', style: const TextStyle(color: soft)))
+                          : Pressable(onOk: () => _remove(l), radius: 22, child: const Center(child: Text('Remove'))),
                     ),
                   ]),
                 );
@@ -150,7 +162,7 @@ class _AddLinkState extends State<AddLink> {
               width: 260,
               height: 260,
               child: _phone != null
-                  ? CustomPaint(painter: _Qr(_phone!.address))
+                  ? ClipRRect(borderRadius: BorderRadius.circular(16), child: CustomPaint(painter: _Qr(_phone!.address)))
                   : Center(child: _starting ? const CircularProgressIndicator() : const Text('No Wi-Fi found')),
             ),
             const SizedBox(width: 48),
@@ -159,11 +171,16 @@ class _AddLinkState extends State<AddLink> {
                 const Text('Add a link with your phone', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 12),
                 const Text('Connect your phone to the same Wi-Fi, scan the code with its camera, and paste the link.',
-                    style: TextStyle(fontSize: 17, height: 1.4, color: Colors.white70)),
+                    style: TextStyle(fontSize: 17, height: 1.4, color: soft)),
                 const SizedBox(height: 8),
-                if (_phone != null) Text(_phone!.address, style: const TextStyle(fontSize: 17, color: teal)),
+                if (_phone != null) Text(_phone!.address, style: const TextStyle(fontSize: 17, color: lilac)),
                 const SizedBox(height: 26),
-                Pressable(autofocus: true, onOk: _type, child: const Text('Type it with the remote', style: TextStyle(fontSize: 17))),
+                Pressable(
+                    autofocus: true,
+                    color: purple,
+                    radius: 24,
+                    onOk: _type,
+                    child: const Text('Type it with the remote', style: TextStyle(fontSize: 17))),
                 const SizedBox(height: 10),
                 Text(_error, style: const TextStyle(fontSize: 15, color: Color(0xFFFCA5A5))),
               ]),

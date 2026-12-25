@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:linkbox_tv/logo.dart';
 import 'package:linkbox_tv/m3u.dart';
 import 'package:linkbox_tv/phone.dart';
 import 'package:linkbox_tv/store.dart';
@@ -36,9 +37,18 @@ junk line
   });
 
   test('puts lists together without showing a stream twice', () {
-    const a = Channel('A', 'http://x/1', groups: ['News']), b = Channel('B', 'http://x/2', groups: ['Other']);
+    final a = Channel('A', 'http://x/1', groups: ['News']), b = Channel('B', 'http://x/2', groups: ['Other']);
     final all = mergeLists([('One', [a]), ('Two', [a, b])]);
     expect(all.map((c) => (c.name, c.groups.single)), [('A', 'News'), ('B', 'Two')]);
+  });
+
+  test('takes the picture size out of the name', () {
+    (String, String) look(String n) => (Channel(n, 'x').title, Channel(n, 'x').quality);
+    expect(look('Aaj Tak (1080p)'), ('Aaj Tak', 'Full HD'));
+    expect(look('DD News (720p) [Not 24/7]'), ('DD News [Not 24/7]', 'HD'));
+    expect(look('ABC News (India) (576i)'), ('ABC News (India)', 'SD'));
+    expect(look('Channel (2024)'), ('Channel (2024)', ''));
+    expect(look('(720p)'), ('(720p)', 'HD'));
   });
 
   test('checks typed links', () {
@@ -87,6 +97,39 @@ junk line
     s = Store(dir);
     await s.load();
     expect([s.currentLink.url, s.links.length], [allLinks, 3]);
+  });
+
+  test('a logo is downloaded once and then kept on the TV', () async {
+    final dir = await Directory.systemTemp.createTemp('logos');
+    var asked = 0;
+    final server = await HttpServer.bind('127.0.0.1', 0);
+    server.listen((r) {
+      asked++;
+      if (r.uri.path != '/ok') r.response.statusCode = 404;
+      r.response.write('picture');
+      r.response.close();
+    });
+    addTearDown(() async {
+      Logos.dir = null;
+      await server.close(force: true);
+      await dir.delete(recursive: true);
+    });
+    Logos.dir = Directory('${dir.path}/logos');
+    final host = 'http://127.0.0.1:${server.port}';
+    expect(utf8.decode(await Logos.load('$host/ok')), 'picture');
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    expect(utf8.decode(await Logos.load('$host/ok')), 'picture');
+    expect(asked, 1);
+    // A logo that is missing is not asked for on every key press, only after Refresh.
+    await expectLater(Logos.load('$host/no'), throwsA(anything));
+    await expectLater(Logos.load('$host/no'), throwsA(anything));
+    expect(asked, 2);
+    Logos.retry();
+    await expectLater(Logos.load('$host/no'), throwsA(anything));
+    expect(asked, 3);
+    // More at once than the limit still all finish.
+    await Future.wait([for (var i = 0; i < 20; i++) Logos.load('$host/ok?$i')]);
+    expect(asked, 23);
   });
 
   test('the phone page sends a link, and only with the right code', () async {

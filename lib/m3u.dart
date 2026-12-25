@@ -7,11 +7,27 @@ class Channel {
   final String name, logo, url;
   final List<String> groups;
   final Map<String, String> headers;
-  const Channel(this.name, this.url, {this.logo = '', this.groups = const [], this.headers = const {}});
+  Channel(this.name, this.url, {this.logo = '', this.groups = const [], this.headers = const {}});
 
   bool get hasGroup => groups.length != 1 || (groups[0] != 'Other' && groups[0] != 'Videos');
+
+  /// Many lists write the picture size in the name: "Aaj Tak (1080p)". It is shown as a small label instead.
+  late final String title = _title();
+  String _title() {
+    final t = name.replaceFirst(_size, '').trim();
+    return t.isEmpty ? name : t;
+  }
+
+  /// 'Full HD', 'HD', 'SD', or empty when the list does not say.
+  late final String quality = _quality();
+  String _quality() {
+    final lines = int.tryParse(_size.firstMatch(name)?[1] ?? '');
+    if (lines == null) return '';
+    return lines >= 1080 ? 'Full HD' : lines >= 720 ? 'HD' : 'SD';
+  }
 }
 
+final _size = RegExp(r'\s*\((\d{3,4})[pi]\)');
 final _attr = RegExp(r'([\w-]+)="([^"]*)"');
 final _file = RegExp(r'\.(mp4|mkv|webm|mov|avi|m4v|mp3|m4a|flv)$', caseSensitive: false);
 final _stream = RegExp(r'\.(m3u8|mpd|ts)$', caseSensitive: false);

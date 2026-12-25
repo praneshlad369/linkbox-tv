@@ -13,6 +13,7 @@ An Android TV / Google TV app that plays **M3U channel lists and single video li
 - Groups, search, and favourites (hold OK on a channel)
 - Up / Down changes channel while watching. Films and clips pause with OK and skip with Left / Right.
 - A channel that does not work is skipped, up to 5 in a row
+- Logos are kept on the TV, so they show at once the next time
 - Saved lists open when a link cannot be reached
 
 ![Links page](docs/links.png)
@@ -31,6 +32,7 @@ These are public lists kept by volunteers. To start with other links, change `st
 
 - `lib/m3u.dart` downloads and reads the lists, away from the screen's thread so big lists do not freeze it.
 - `lib/store.dart` saves links, favourites and the last copy of each list on the TV.
+- `lib/logo.dart` downloads logos a few at a time and keeps them in the TV's cache folder.
 - `lib/phone.dart` serves the page your phone opens. It runs only while the Add link screen is open, on your own Wi-Fi, behind a random code.
 - `lib/screens/` has the home, links and player pages.
 

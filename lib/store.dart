@@ -13,6 +13,15 @@ const startLinks = {
   'Samsung TV Plus India': 'https://raw.githubusercontent.com/amazeyourself/m3u/HEAD/samsungtvplus/in.m3u',
 };
 
+/// A short file name for a link. FNV-1a, so it is the same on every start.
+String fileKey(String url) {
+  var h = 0xcbf29ce484222325;
+  for (final b in utf8.encode(url)) {
+    h = (h ^ b) * 0x100000001b3;
+  }
+  return h.toUnsigned(63).toRadixString(16);
+}
+
 class SavedLink {
   String name;
   final String url;
@@ -31,13 +40,7 @@ class Store {
   Store(this.dir);
 
   File get _file => File('${dir.path}/player.json');
-  File _cache(String url) {
-    var h = 0xcbf29ce484222325; // FNV-1a, so the file name is the same on every start
-    for (final b in utf8.encode(url)) {
-      h = (h ^ b) * 0x100000001b3;
-    }
-    return File('${dir.path}/list-${h.toUnsigned(63).toRadixString(16)}.m3u');
-  }
+  File _cache(String url) => File('${dir.path}/list-${fileKey(url)}.m3u');
 
   Future<void> load() async {
     try {

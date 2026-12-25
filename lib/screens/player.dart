@@ -1,9 +1,10 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Badge;
 import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import '../m3u.dart';
+import '../widgets.dart';
 
 /// Full-screen player. Up/Down changes channel and Back returns.
 /// Films and clips also pause with OK and skip 10 seconds with Left/Right.
@@ -204,7 +205,7 @@ class _PlayerState extends State<Player> with WidgetsBindingObserver {
           if (_failed)
             Center(
                 child: Text(
-                    '${_channel.name} is not available right now.\n'
+                    '${_channel.title} is not available right now.\n'
                     '${_willSkip ? 'Trying the next channel...' : 'Press OK to try again${widget.channels.length > 1 ? ', or Up / Down for another channel' : ''}.'}',
                     textAlign: TextAlign.center,
                     style: const TextStyle(fontSize: 20, height: 1.5))),
@@ -217,20 +218,46 @@ class _PlayerState extends State<Player> with WidgetsBindingObserver {
     );
   }
 
-  Widget _info(VideoPlayerController? v) => Positioned(
-        left: 48,
-        bottom: 36,
+  Widget _info(VideoPlayerController? v) => Align(
+        alignment: Alignment.bottomCenter,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-          decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(10)),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(_channel.name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
-            if (_isFile && v != null)
-              ValueListenableBuilder(
-                valueListenable: v,
-                builder: (_, x, __) => Text('${x.isPlaying ? 'Playing' : 'Paused'}  ${_time(x.position)} / ${_time(x.duration)}',
-                    style: const TextStyle(fontSize: 15, color: Colors.white70)),
-              ),
+          margin: const EdgeInsets.fromLTRB(48, 0, 48, 28),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: const Color(0xE60E0B1A), borderRadius: BorderRadius.circular(18)),
+          child: Row(children: [
+            Container(
+              width: 112,
+              height: 68,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(color: tileColors[(_i + _i ~/ 5) % tileColors.length], borderRadius: BorderRadius.circular(11)),
+              child: Logo(_channel.logo),
+            ),
+            const SizedBox(width: 18),
+            Expanded(
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Flexible(
+                      child: Text(_channel.title,
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700))),
+                  if (_channel.quality.isNotEmpty) ...[const SizedBox(width: 10), Badge(_channel.quality)],
+                ]),
+                const SizedBox(height: 2),
+                if (_isFile && v != null)
+                  ValueListenableBuilder(
+                    valueListenable: v,
+                    builder: (_, x, __) => Text('${x.isPlaying ? 'Playing' : 'Paused'}  ${_time(x.position)} / ${_time(x.duration)}',
+                        style: const TextStyle(fontSize: 14, color: soft)),
+                  )
+                else
+                  Text(v == null ? 'Loading...' : _channel.groups.join('  ·  '),
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, color: soft)),
+              ]),
+            ),
+            if (widget.channels.length > 1) ...[
+              const SizedBox(width: 18),
+              Text('${_i + 1} of ${widget.channels.length}\nUp / Down: change channel',
+                  textAlign: TextAlign.right, style: const TextStyle(fontSize: 12, height: 1.5, color: soft)),
+            ],
           ]),
         ),
       );
